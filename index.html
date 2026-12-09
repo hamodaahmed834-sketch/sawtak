@@ -1095,12 +1095,12 @@ async function generateFish(text){
 
 async function generate(text){
   let lastErr = null;
+  try { return await generateFish(text); }
+  catch(e){ lastErr = e; }
   for (const base of BASES){
     try { return await generateVia(base, text); }
     catch(e){ lastErr = e; }
   }
-  try { return await generateFish(text); }
-  catch(e){ lastErr = e; }
   throw lastErr || new Error("failed");
 }
 
