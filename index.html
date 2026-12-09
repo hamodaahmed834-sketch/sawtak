@@ -54,7 +54,7 @@
   }
 
   /* ---------- hero ---------- */
-  .hero{position:relative;padding:44px 0 28px;overflow:hidden}
+  .hero{position:relative;padding:30px 0 20px;overflow:hidden}
   .hero::before{
     content:"";position:absolute;inset:-120px -80px auto -80px;height:340px;
     background:
@@ -250,6 +250,13 @@
   @media (prefers-reduced-motion:reduce){
     *{animation:none!important;transition:none!important}
   }
+  /* ---------- compact voice step ---------- */
+  #voiceSummary{display:none;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px 11px 14px;border-radius:16px;background:#f5f5f7;border:1px solid rgba(0,0,0,.06);margin-top:12px}
+  #voiceSummary .vn{font-size:14.5px;font-weight:600;color:#111}
+  #voiceSummary .vn i{font-style:normal;font-weight:400;color:#8a8a8e}
+  #vsChange{width:auto;min-height:34px;padding:0 12px;font-size:13px;border-radius:12px}
+  #cardV.picked #voiceSummary{display:flex}
+  #cardV.picked .vrow,#cardV.picked #myRowWrap,#cardV.picked #recordToggle,#cardV.picked > .credit{display:none}
 </style>
 </head>
 <body>
@@ -281,6 +288,7 @@
   <!-- step 1: voice -->
   <section class="card" id="cardV">
     <div class="chead"><span class="idx" id="idx1">١</span><h2>اختار الصوت</h2></div>
+    <div id="voiceSummary"><span class="vn" id="vsName"></span><button class="btn-quiet" id="vsChange">تغيير</button></div>
     <div class="vrow" id="presetRow"></div>
     <div id="myRowWrap">
       <p class="sub" style="margin-top:14px">أصواتي المحفوظة</p>
@@ -561,12 +569,26 @@ let voiceMode = "own";
 function setVoiceMode(m){
   voiceMode = m;
   const own = m === "own";
+  if (own){ const cv = document.getElementById("cardV"); if (cv) cv.classList.remove("picked"); }
   consentLabel.style.display = own ? "" : "none";
   legalLine.style.display = own ? "" : "none";
   saveBtn.hidden = !(own && !!sampleBlob);
   if (!own) saveForm.hidden = true;
   syncGo();
 }
+
+function voicePicked(label, sub){
+  const vn = document.getElementById("vsName");
+  if (vn) vn.innerHTML = "<b>" + label + "</b>" + (sub ? " <i>— " + sub + "</i>" : "");
+  const cv = document.getElementById("cardV");
+  if (cv) cv.classList.add("picked");
+  setTimeout(() => { const c2 = document.getElementById("card2"); if (c2) c2.scrollIntoView({behavior: "smooth", block: "start"}); }, 140);
+}
+document.getElementById("vsChange").onclick = () => {
+  const cv = document.getElementById("cardV");
+  cv.classList.remove("picked");
+  cv.scrollIntoView({behavior: "smooth", block: "start"});
+};
 
 function idbOpen(){
   return new Promise((res, rej) => {
@@ -623,6 +645,7 @@ async function pickPreset(p, btn){
     showSample();
     sampleMeta.innerHTML = "صوت جاهز · <b>" + p.name + "</b> — " + p.ch;
     setVoiceMode("preset");
+    voicePicked(p.name, p.ch);
     document.querySelectorAll(".vchip").forEach((x) => x.classList.remove("sel"));
     if (btn) btn.classList.add("sel");
     sampleAudio.play().catch(() => {});
@@ -637,6 +660,7 @@ async function pickSaved(it, el){
     showSample();
     sampleMeta.innerHTML = "صوتك المحفوظ · <b>" + it.name + "</b>";
     setVoiceMode("saved");
+    voicePicked(it.name, "صوتي");
     document.querySelectorAll(".vchip").forEach((x) => x.classList.remove("sel"));
     if (el) el.classList.add("sel");
     say("");
