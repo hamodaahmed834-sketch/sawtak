@@ -391,7 +391,7 @@ const KEYSTORE = "sawtakKey";
 let sawtakKey = ((new URLSearchParams(location.search).get("k")) || "").trim() || ((function(){ try { return localStorage.getItem(KEYSTORE) || ""; } catch(e){ return ""; } })());
 if (new URLSearchParams(location.search).get("k")){
   try { localStorage.setItem(KEYSTORE, sawtakKey); } catch(e){}
-  history.replaceState(null, "", location.pathname);
+  window.history.replaceState(null, "", location.pathname);
 }
 function apiHeaders(extra){
   const h = Object.assign({}, extra || {});
