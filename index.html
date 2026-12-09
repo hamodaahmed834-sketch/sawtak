@@ -583,11 +583,12 @@ goBtn.onclick = async () => {
     outAudio.src = url; dl.href = url;
     latEl.textContent = fmt(secs) + " ثانية";
     resultEl.classList.add("on");
+    cta.classList.remove("on");
     say("");
     history.unshift({ text: text, url: url });
     history = history.slice(0, 5);
     renderHistory();
-    resultEl.scrollIntoView({behavior: "smooth", block: "nearest"});
+    resultEl.scrollIntoView({behavior: "smooth", block: "center"});
   }catch(e){
     clearInterval(tick); prog.classList.remove("on");
     const m = String(e && e.message || e);
@@ -599,7 +600,7 @@ goBtn.onclick = async () => {
   }
 };
 
-again.onclick = () => { resultEl.classList.remove("on"); outAudio.pause(); textEl.focus(); };
+again.onclick = () => { resultEl.classList.remove("on"); outAudio.pause(); syncGo(); textEl.focus(); };
 
 function renderHistory(){
   historyEl.innerHTML = "";
