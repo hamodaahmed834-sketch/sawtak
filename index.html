@@ -264,9 +264,8 @@
 <div class="wrap">
 
   <header class="hero">
-    <p class="eyebrow">استنساخ الصوت بالعامية المصرية</p>
-    <h1>خلي كلامك يطلع<br><span class="grad">بصوتك انت</span></h1>
-    <p class="lede">سجّل نص دقيقة من صوتك، اكتب اللي عايزه بالعامية، واسمع الكلام منطوق بصوتك.</p>
+    <h1>صوتك <span class="grad">بالعامية المصرية</span></h1>
+    <p class="lede">اختار صوت، اكتب الكلام، واسمع اللي كتبته بصوته.</p>
   </header>
 
   <!-- gate -->
@@ -279,52 +278,44 @@
     </div>
   </section>
 
-  <!-- step 1 -->
-  <section class="card" id="card1">
-    <div class="chead"><span class="idx" id="idx1">١</span><h2>عيّنة الصوت</h2></div>
-    <p class="sub">من ١٠ لـ ٣٠ ثانية. اتكلم طبيعي زي ما بتتكلم في التليفون، في مكان هادي.</p>
-    <p class="sub" style="margin-bottom:14px">التسجيل بيتبعت لخدمة التحويل عشان يتعمل الصوت، ومش بنخزّنه عندنا. اللي بتحفظه بنفسك بيفضل على جهازك انت بس.</p>
-
-    <div id="recordControls">
-      <button class="btn btn-primary" id="recBtn">ابدأ التسجيل</button>
-      <button class="btn btn-quiet" id="upBtn">أو ارفع ملف صوتي من جهازك</button>
-    </div>
-    <input type="file" id="file" accept="audio/*" hidden>
-
-    <div class="sample" id="sampleBox">
-      <div class="wave"><canvas id="waveCanvas"></canvas></div>
-      <div class="srow">
-        <div class="smeta" id="sampleMeta">العيّنة جاهزة</div>
-        <button class="btn-quiet" id="clearSample" style="width:auto;min-height:36px;padding:0 10px">تغيير</button>
-      </div>
-      <audio id="sampleAudio" controls preload="metadata"></audio>
-      <button class="btn btn-quiet" id="saveBtn" style="margin-top:10px" hidden>احفظ الصوت ده</button>
-      <div class="saveform" id="saveForm" hidden>
-        <input id="saveName" placeholder="اسم الصوت (مثلاً: صوتي)" maxlength="24">
-        <button class="btn btn-quiet" id="saveOk" style="width:auto;min-width:78px">حفظ</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- preset voices -->
+  <!-- step 1: voice -->
   <section class="card" id="cardV">
-    <div class="chead"><span class="idx">★</span><h2>أصوات جاهزة</h2></div>
-    <p class="sub">اختار صوت واكتب على طول، من غير ما تسجّل حاجة.</p>
+    <div class="chead"><span class="idx" id="idx1">١</span><h2>اختار الصوت</h2></div>
     <div class="vrow" id="presetRow"></div>
-    <p class="credit">الأصوات دي متبنية على تسجيلات مرخّصة <b>CC BY 4.0</b> من مجموعة FLEURS (جوجل)، لأشخاص مجهولي الهوية وافقوا على النشر بالترخيص ده. مفيش أصوات مشاهير.</p>
     <div id="myRowWrap">
-      <p class="sub" style="margin-top:16px">أصواتي المحفوظة</p>
+      <p class="sub" style="margin-top:14px">أصواتي المحفوظة</p>
       <div class="vrow" id="myRow"></div>
       <p class="credit" id="myEmpty">لسه مفيش صوت محفوظ. سجّل صوتك أو ارفع ملف، وبعدها دوس «احفظ الصوت ده» وهتلاقيه هنا.</p>
-      <p class="credit">محفوظة في المتصفح ده على جهازك بس، ومش بتتبعت لأي حد.</p>
     </div>
+    <button class="btn btn-quiet" id="recordToggle" style="margin-top:6px">أو سجّل صوتك انت</button>
+    <div id="recordWrap" hidden>
+      <p class="sub" style="margin-top:14px">من ١٠ لـ ٣٠ ثانية. اتكلم طبيعي زي ما بتتكلم في التليفون، في مكان هادي.</p>
+      <p class="sub" style="margin-bottom:12px">التسجيل بيتبعت لخدمة التحويل عشان يتعمل الصوت، ومش بنخزّنه عندنا. اللي بتحفظه بنفسك بيفضل على جهازك انت بس.</p>
+      <div id="recordControls">
+        <button class="btn btn-primary" id="recBtn">ابدأ التسجيل</button>
+        <button class="btn btn-quiet" id="upBtn">أو ارفع ملف صوتي من جهازك</button>
+      </div>
+      <input type="file" id="file" accept="audio/*" hidden>
+      <div class="sample" id="sampleBox">
+        <div class="wave"><canvas id="waveCanvas"></canvas></div>
+        <div class="srow">
+          <div class="smeta" id="sampleMeta">العيّنة جاهزة</div>
+          <button class="btn-quiet" id="clearSample" style="width:auto;min-height:36px;padding:0 10px">تغيير</button>
+        </div>
+        <audio id="sampleAudio" controls preload="metadata"></audio>
+        <button class="btn btn-quiet" id="saveBtn" style="margin-top:10px" hidden>احفظ الصوت ده</button>
+        <div class="saveform" id="saveForm" hidden>
+          <input id="saveName" placeholder="اسم الصوت (مثلاً: صوتي)" maxlength="24">
+          <button class="btn btn-quiet" id="saveOk" style="width:auto;min-width:78px">حفظ</button>
+        </div>
+      </div>
+    </div>
+    <p class="credit">الأصوات الجاهزة متبنية على تسجيلات مرخّصة <b>CC BY 4.0</b> من مجموعة FLEURS (جوجل)، لأشخاص مجهولي الهوية وافقوا على النشر بالترخيص ده. مفيش أصوات مشاهير.</p>
   </section>
 
-  <!-- step 2 -->
-  <section class="card enter" id="card2" hidden>
-    <div class="chead"><span class="idx" id="idx2">٢</span><h2>النص</h2></div>
-    <p class="sub">اكتب اللي عايز تسمعه بالعامية. النص الطويل بيتقسم لجمل لوحده، وبياخد وقت أطول.</p>
-
+  <!-- step 2: text -->
+  <section class="card" id="card2">
+    <div class="chead"><span class="idx" id="idx2">٢</span><h2>اكتب الكلام</h2></div>
     <textarea id="text" maxlength="3000" placeholder="مثال: يا جماعة أنا عملت موقع بيحوّل الكلام لصوت، جرّبوه وقولولي رأيكم بصراحة."></textarea>
     <div class="count"><span id="count">٠ / ٣٠٠</span><span>بالعامية المصرية</span></div>
 
@@ -340,6 +331,9 @@
       <span>الصوت اللي برفعه <b>صوتي أنا</b>، أو معايا <b>إذن صريح</b> من صاحبه إني أستخدمه.</span>
     </label>
     <p class="legal">الاستنساخ من غير إذن صاحب الصوت ممنوع، وممكن يكون مخالف للقانون.</p>
+
+    <button class="btn btn-primary" id="goBtn" disabled style="margin-top:14px">اعمل الصوت</button>
+    <p class="note">الجملة القصيرة بتاخد ٥–١٥ ثانية، والنص الطويل بيتقسم لأجزاء وبياخد وقت أطول</p>
 
     <div class="prog" id="prog"><i></i></div>
     <div class="status" id="status"></div>
@@ -366,13 +360,6 @@
     <p>الخدمة مجانية بالكامل، وممكن تبطّأ أو تخلص حصتها في وقت الزحمة.</p>
     <p>مفيش أصوات جاهزة ولا قائمة مشاهير: كل صوت لازم صاحبه يوافق.</p>
   </footer>
-</div>
-
-<div class="cta" id="cta">
-  <div class="inner">
-    <button class="btn btn-primary" id="goBtn" disabled>اعمل الصوت</button>
-    <p class="note">الجملة القصيرة بتاخد ٥–١٥ ثانية، والنص الطويل بيتقسم لأجزاء وبياخد وقت أطول</p>
-  </div>
 </div>
 
 <script>
@@ -402,7 +389,7 @@ const recBtn = $("recBtn"), upBtn = $("upBtn"), fileIn = $("file");
 const sampleBox = $("sampleBox"), sampleAudio = $("sampleAudio"), sampleMeta = $("sampleMeta");
 const card2 = $("card2"), idx1 = $("idx1"), idx2 = $("idx2");
 const textEl = $("text"), countEl = $("count"), consent = $("consent");
-const goBtn = $("goBtn"), cta = $("cta"), prog = $("prog"), statusEl = $("status");
+const goBtn = $("goBtn"), prog = $("prog"), statusEl = $("status");
 const resultEl = $("result"), outAudio = $("outAudio"), latEl = $("lat");
 const dl = $("dl"), again = $("again"), historyEl = $("history");
 
@@ -416,7 +403,6 @@ function fmt(sec){ return toAr((Math.round(sec * 10) / 10).toString().replace(".
 function syncGo(){
   const ready = !!(sampleBlob && textEl.value.trim() && (voiceMode !== "own" || consent.checked));
   goBtn.disabled = !ready;
-  cta.classList.toggle("on", !!sampleBlob);
 }
 
 /* ---------- audio -> wav ---------- */
@@ -484,7 +470,6 @@ function showSample(){
   sampleAudio.src = URL.createObjectURL(sampleBlob);
   sampleMeta.innerHTML = "عيّنة جاهزة · <b>" + fmt(sampleSecs) + "</b> ثانية";
   idx1.classList.add("done"); idx1.textContent = "✓";
-  card2.hidden = false;
   requestAnimationFrame(() => {
     card2.classList.remove("enter");
     drawWave(sampleBuffer);
@@ -554,7 +539,6 @@ $("clearSample").onclick = () => {
   sampleAudio.removeAttribute("src");
   $("recordControls").hidden = false;
   idx1.classList.remove("done"); idx1.textContent = "١";
-  card2.hidden = true; card2.classList.add("enter");
   resultEl.classList.remove("on");
   setVoiceMode("own");
   say(""); syncGo();
@@ -708,6 +692,11 @@ saveOk.onclick = async () => {
 
 renderPresets();
 renderMine();
+$("recordToggle").onclick = () => {
+  const w = $("recordWrap");
+  w.hidden = !w.hidden;
+  $("recordToggle").textContent = w.hidden ? "أو سجّل صوتك انت" : "اقفل التسجيل";
+};
 
 const gateEl = $("gate");
 if (!sawtakKey) gateEl.hidden = false;
@@ -909,7 +898,6 @@ goBtn.onclick = async () => {
     outAudio.src = r.url; dl.href = r.url; dl.download = "sawtak.wav";
     latEl.textContent = fmt(secs) + " ثانية" + (r.parts > 1 ? " · " + toAr(r.parts) + " أجزاء" : "");
     resultEl.classList.add("on");
-    cta.classList.remove("on");
     if (r.failedAt > 0){
       say("الخدمة المجانية وقفت عند الجزء " + toAr(r.failedAt) + " من " + toAr(r.total) + " — الصوت اللي فوق فيه اللي خلص.", "err");
     } else if (r.joinFailed){
