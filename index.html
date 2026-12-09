@@ -891,7 +891,7 @@ async function generate(text){
 }
 
 goBtn.onclick = async () => {
-  if (!consent.checked){ say("لازم تأكد الأول إن الصوت صوتك أو معاك إذن صاحبه.", "err"); return; }
+  if (voiceMode === "own" && !consent.checked){ say("لازم تأكد الأول إن الصوت صوتك أو معاك إذن صاحبه.", "err"); return; }
   const text = textEl.value.trim().slice(0, MAXCH);
   if (!text || !sampleBlob) return;
 
