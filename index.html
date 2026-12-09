@@ -391,6 +391,7 @@
 
 <script>
 const SPACE = "https://oddadmix-chatterbox-egyptian.hf.space";
+const WORKER = "https://sawtak.hamodaahmed834.workers.dev/api";
 const BASES = [
   "https://sawtak.hamodaahmed834.workers.dev/api",
   SPACE + "/gradio_api"
@@ -1047,12 +1048,59 @@ async function generateLong(text, onPart){
   }
 }
 
+let fishVoiceCache = null;   // {hash, id}
+
+function bufToB64(buf){
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+  return btoa(bin);
+}
+
+async function sampleHash(){
+  const buf = await sampleBlob.arrayBuffer();
+  const d = await crypto.subtle.digest("SHA-256", buf);
+  return Array.from(new Uint8Array(d)).slice(0, 12).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function fishVoice(){
+  const h = await sampleHash();
+  if (fishVoiceCache && fishVoiceCache.hash === h) return fishVoiceCache.id;
+  const buf = await sampleBlob.arrayBuffer();
+  const r = await fetch(WORKER + "/fish/voice", {
+    method: "POST",
+    headers: {"content-type": "application/json", "x-sawtak-key": sawtakKey},
+    body: JSON.stringify({sample_b64: bufToB64(buf)})
+  });
+  if (!r.ok) throw new Error("fish voice " + r.status);
+  const j = await r.json();
+  if (!j.voice_id) throw new Error("fish voice missing");
+  fishVoiceCache = {hash: h, id: j.voice_id};
+  return j.voice_id;
+}
+
+async function generateFish(text){
+  const id = await fishVoice();
+  const r = await fetch(WORKER + "/fish/speak", {
+    method: "POST",
+    headers: {"content-type": "application/json", "x-sawtak-key": sawtakKey},
+    body: JSON.stringify({text: text, voice_id: id})
+  });
+  if (!r.ok) throw new Error("fish speak " + r.status);
+  const blob = await r.blob();
+  if (blob.size < 2000) throw new Error("fish empty");
+  return URL.createObjectURL(blob);
+}
+
 async function generate(text){
   let lastErr = null;
   for (const base of BASES){
     try { return await generateVia(base, text); }
     catch(e){ lastErr = e; }
   }
+  try { return await generateFish(text); }
+  catch(e){ lastErr = e; }
   throw lastErr || new Error("failed");
 }
 
