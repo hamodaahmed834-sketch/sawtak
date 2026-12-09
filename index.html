@@ -307,14 +307,15 @@
   </section>
 
   <!-- preset voices -->
-  <section class="card enter" id="cardV">
+  <section class="card" id="cardV">
     <div class="chead"><span class="idx">★</span><h2>أصوات جاهزة</h2></div>
     <p class="sub">اختار صوت واكتب على طول، من غير ما تسجّل حاجة.</p>
     <div class="vrow" id="presetRow"></div>
     <p class="credit">الأصوات دي متبنية على تسجيلات مرخّصة <b>CC BY 4.0</b> من مجموعة FLEURS (جوجل)، لأشخاص مجهولي الهوية وافقوا على النشر بالترخيص ده. مفيش أصوات مشاهير.</p>
-    <div id="myRowWrap" hidden>
+    <div id="myRowWrap">
       <p class="sub" style="margin-top:16px">أصواتي المحفوظة</p>
       <div class="vrow" id="myRow"></div>
+      <p class="credit" id="myEmpty">لسه مفيش صوت محفوظ. سجّل صوتك أو ارفع ملف، وبعدها دوس «احفظ الصوت ده» وهتلاقيه هنا.</p>
       <p class="credit">محفوظة في المتصفح ده على جهازك بس، ومش بتتبعت لأي حد.</p>
     </div>
   </section>
@@ -662,7 +663,9 @@ async function renderMine(){
   try{ items = await idbAll(); }catch(e){ items = []; }
   items.sort((a, b) => b.id - a.id);
   myRow.innerHTML = "";
-  myRowWrap.hidden = items.length === 0;
+  const emptyHint = document.getElementById("myEmpty");
+  if (emptyHint) emptyHint.hidden = items.length > 0;
+  myRowWrap.hidden = false;
   items.forEach((it) => {
     const wrap = document.createElement("div");
     wrap.className = "vchip mine";
