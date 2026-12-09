@@ -474,15 +474,47 @@ async function toWav(blob){
   const AC = window.AudioContext || window.webkitAudioContext;
   const ctx = new AC();
   const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+  const ch = decoded.numberOfChannels, n = decoded.length, srIn = decoded.sampleRate;
+  const mono = new Float32Array(n);
+  for (let c = 0; c < ch; c++){
+    const d = decoded.getChannelData(c);
+    for (let i = 0; i < n; i++) mono[i] += d[i] / ch;
+  }
+  // frame RMS so we can drop silence at both ends and measure how loud he actually was
+  const win = Math.max(1, Math.floor(srIn * 0.02)), nf = Math.floor(n / win);
+  if (!nf) throw new Error("empty");
+  const rms = new Float32Array(nf);
+  let loudest = 0;
+  for (let f = 0; f < nf; f++){
+    let acc = 0;
+    for (let j = 0; j < win; j++){ const v = mono[f * win + j]; acc += v * v; }
+    const r = Math.sqrt(acc / win);
+    rms[f] = r;
+    if (r > loudest) loudest = r;
+  }
+  const thr = Math.max(0.0035, loudest * 0.05);
+  let a = 0, b = nf - 1;
+  while (a < nf && rms[a] < thr) a++;
+  while (b > a && rms[b] < thr) b--;
+  const start = Math.max(0, a * win - Math.floor(srIn * 0.05));
+  const end = Math.min(n, (b + 1) * win + Math.floor(srIn * 0.08));
+  const seg = ctx.createBuffer(1, Math.max(1, end - start), srIn);
+  seg.copyToChannel(mono.subarray(start, end), 0);
+
+  // keep at most 15s of actual speech, resample to 16k mono, then normalise the level
   const sr = 16000;
-  const dur = Math.min(decoded.duration, 30);
-  const frames = Math.floor(dur * sr);
-  const off = new OfflineAudioContext(1, frames, sr);
+  const capSec = Math.min((end - start) / srIn, 15);
+  const off = new OfflineAudioContext(1, Math.max(1, Math.floor(capSec * sr)), sr);
   const src = off.createBufferSource();
-  src.buffer = decoded; src.connect(off.destination); src.start(0, 0, dur);
+  src.buffer = seg; src.connect(off.destination); src.start(0, 0, capSec);
   const rendered = await off.startRendering();
+  const d0 = rendered.getChannelData(0);
+  let pk = 0;
+  for (let i = 0; i < d0.length; i++){ const v = Math.abs(d0[i]); if (v > pk) pk = v; }
+  const gain = pk > 0.0001 ? Math.min(6, 0.9 / pk) : 1;
+  if (gain !== 1) for (let i = 0; i < d0.length; i++) d0[i] *= gain;
   await ctx.close();
-  return { wav: encodeWav(rendered), buffer: rendered, secs: rendered.duration };
+  return { wav: encodeWav(rendered), buffer: rendered, secs: rendered.duration, quiet: loudest < 0.02, gain: gain };
 }
 
 /* ---------- waveform ---------- */
@@ -597,6 +629,9 @@ recBtn.onclick = async () => {
       showSample();
       setVoiceMode("own");
       recSet("done", "العيّنة جاهزة · " + fmt(sampleSecs) + " ثانية — اسمعها تحت، وبعدين اكتب الكلام");
+      if (r.quiet){
+        recWarn("صوتك جانا واطي في التسجيل ده، والصوت اللي هيتعمل منه ممكن يطلع بعيد عن صوتك. قرّب المايك من بقك واتكلم أعلى شوية، أو سجّل في مكان أهدى.");
+      }
       if (recMsgEl) recMsgEl.hidden = true;
       say(r.secs > 30 ? "قصّينا العيّنة على ٣٠ ثانية." : "");
     }catch(e){
@@ -640,7 +675,8 @@ fileIn.onchange = async () => {
     sampleBlob = r.wav; sampleBuffer = r.buffer; sampleSecs = r.secs;
     showSample();
     setVoiceMode("own");
-    say(r.secs > 30 ? "قصّينا العيّنة على ٣٠ ثانية." : "");
+    if (r.quiet) recWarn("الصوت في الملف ده واطي، والصوت اللي هيتعمل منه ممكن يطلع بعيد عن صوت صاحبه. جرّب تسجيل أنضف وأعلى.");
+    say("");
   }catch(e){ say("الصيغة دي مش مدعومة. جرّب ملف صوتي تاني.", "err"); }
   fileIn.value = "";
 };
