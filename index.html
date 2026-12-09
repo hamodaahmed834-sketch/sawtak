@@ -233,6 +233,20 @@
   footer p{margin:0 0 6px}
   footer .sep{height:1px;background:var(--line);margin:18px 0}
 
+  /* ---------- presets / saved voices ---------- */
+  .vrow{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .vrow::-webkit-scrollbar{display:none}
+  .vchip{flex:0 0 auto;min-width:96px;display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;padding:13px 16px;border-radius:18px;border:1px solid rgba(0,0,0,.08);background:#fff;font-family:inherit;cursor:pointer;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
+  .vchip b{font-size:16px;font-weight:600;color:#111}
+  .vchip i{font-style:normal;font-size:12px;color:#8a8a8e}
+  .vchip.sel{border-color:#111;box-shadow:0 6px 18px rgba(0,0,0,.10);transform:translateY(-1px)}
+  .vchip.mine{position:relative;padding:0;border:none;background:transparent}
+  .vchip.mine .vpick{display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;padding:13px 16px;border-radius:18px;border:1px solid rgba(0,0,0,.08);background:#fff;font-family:inherit;cursor:pointer;min-width:96px}
+  .vdel{position:absolute;top:-7px;left:-7px;width:26px;height:26px;border-radius:50%;border:none;background:#111;color:#fff;font-size:15px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+  .credit{font-size:12px;color:#9a9a9e;line-height:1.7;margin-top:8px}
+  .saveform{display:flex;gap:8px;margin-top:10px}
+  .saveform input{flex:1;min-width:0;border:1px solid rgba(0,0,0,.12);border-radius:14px;padding:11px 13px;font-family:inherit;font-size:15px;background:#fff}
+
   @media (prefers-reduced-motion:reduce){
     *{animation:none!important;transition:none!important}
   }
@@ -273,13 +287,31 @@
         <button class="btn-quiet" id="clearSample" style="width:auto;min-height:36px;padding:0 10px">تغيير</button>
       </div>
       <audio id="sampleAudio" controls preload="metadata"></audio>
+      <button class="btn btn-quiet" id="saveBtn" style="margin-top:10px" hidden>احفظ الصوت ده</button>
+      <div class="saveform" id="saveForm" hidden>
+        <input id="saveName" placeholder="اسم الصوت (مثلاً: صوتي)" maxlength="24">
+        <button class="btn btn-quiet" id="saveOk" style="width:auto;min-width:78px">حفظ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- preset voices -->
+  <section class="card enter" id="cardV">
+    <div class="chead"><span class="idx">★</span><h2>أصوات جاهزة</h2></div>
+    <p class="sub">اختار صوت واكتب على طول، من غير ما تسجّل حاجة.</p>
+    <div class="vrow" id="presetRow"></div>
+    <p class="credit">الأصوات دي متبنية على تسجيلات مرخّصة <b>CC BY 4.0</b> من مجموعة FLEURS (جوجل)، لأشخاص مجهولي الهوية وافقوا على النشر بالترخيص ده. مفيش أصوات مشاهير.</p>
+    <div id="myRowWrap" hidden>
+      <p class="sub" style="margin-top:16px">أصواتي المحفوظة</p>
+      <div class="vrow" id="myRow"></div>
+      <p class="credit">محفوظة في المتصفح ده على جهازك بس، ومش بتتبعت لأي حد.</p>
     </div>
   </section>
 
   <!-- step 2 -->
   <section class="card enter" id="card2" hidden>
     <div class="chead"><span class="idx" id="idx2">٢</span><h2>النص</h2></div>
-    <p class="sub">اكتب اللي عايز تسمعه بصوتك. الحد ٣٠٠ حرف في المرة.</p>
+    <p class="sub">اكتب اللي عايز تسمعه بالعامية. النص الطويل بيتقسم لجمل لوحده، وبياخد وقت أطول.</p>
 
     <textarea id="text" maxlength="3000" placeholder="مثال: يا جماعة أنا عملت موقع بيحوّل الكلام لصوت، جرّبوه وقولولي رأيكم بصراحة."></textarea>
     <div class="count"><span id="count">٠ / ٣٠٠</span><span>بالعامية المصرية</span></div>
@@ -359,7 +391,7 @@ function say(msg, kind){ statusEl.textContent = msg || ""; statusEl.className = 
 function fmt(sec){ return toAr((Math.round(sec * 10) / 10).toString().replace(".", "٫")); }
 
 function syncGo(){
-  const ready = !!(sampleBlob && textEl.value.trim() && consent.checked);
+  const ready = !!(sampleBlob && textEl.value.trim() && (voiceMode !== "own" || consent.checked));
   goBtn.disabled = !ready;
   cta.classList.toggle("on", !!sampleBlob);
 }
@@ -459,6 +491,7 @@ recBtn.onclick = async () => {
         if (r.secs < 3){ say("محتاج ١٠ ثواني على الأقل عشان الصوت يبان صح.", "err"); return; }
         sampleBlob = r.wav; sampleBuffer = r.buffer; sampleSecs = r.secs;
         showSample();
+        setVoiceMode("own");
         say(r.secs > 30 ? "قصّينا العيّنة على ٣٠ ثانية." : "");
       }catch(e){ say("مش قادرين نقرا التسجيل ده. جرّب تاني.", "err"); }
     };
@@ -486,6 +519,7 @@ fileIn.onchange = async () => {
     if (r.secs < 3){ say("الملف قصير أوي، محتاج ١٠ ثواني على الأقل.", "err"); return; }
     sampleBlob = r.wav; sampleBuffer = r.buffer; sampleSecs = r.secs;
     showSample();
+    setVoiceMode("own");
     say(r.secs > 30 ? "قصّينا العيّنة على ٣٠ ثانية." : "");
   }catch(e){ say("الصيغة دي مش مدعومة. جرّب ملف صوتي تاني.", "err"); }
   fileIn.value = "";
@@ -499,8 +533,155 @@ $("clearSample").onclick = () => {
   idx1.classList.remove("done"); idx1.textContent = "١";
   card2.hidden = true; card2.classList.add("enter");
   resultEl.classList.remove("on");
+  setVoiceMode("own");
   say(""); syncGo();
 };
+
+/* ---------- preset + saved voices ---------- */
+const PRESETS = [
+  {key: "salma",  name: "سلمى",   ch: "هادية"},
+  {key: "nour",   name: "نور",    ch: "دافية"},
+  {key: "mariam", name: "مريم",   ch: "ناعمة"},
+  {key: "yasmin", name: "ياسمين", ch: "حيوية"},
+  {key: "karim",  name: "كريم",   ch: "هادي"},
+  {key: "tarek",  name: "طارق",   ch: "واثق"}
+];
+const presetRow = $("presetRow"), myRow = $("myRow"), myRowWrap = $("myRowWrap");
+const saveBtn = $("saveBtn"), saveForm = $("saveForm"), saveName = $("saveName"), saveOk = $("saveOk");
+const consentLabel = document.querySelector(".consent"), legalLine = document.querySelector(".legal");
+let voiceMode = "own";
+
+function setVoiceMode(m){
+  voiceMode = m;
+  const own = m === "own";
+  consentLabel.style.display = own ? "" : "none";
+  legalLine.style.display = own ? "" : "none";
+  saveBtn.hidden = !(own && !!sampleBlob);
+  if (!own) saveForm.hidden = true;
+  syncGo();
+}
+
+function idbOpen(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open("sawtak", 1);
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains("voices")) r.result.createObjectStore("voices", {keyPath: "id"}); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function idbAll(){
+  return idbOpen().then((db) => new Promise((res, rej) => {
+    const q = db.transaction("voices", "readonly").objectStore("voices").getAll();
+    q.onsuccess = () => res(q.result || []);
+    q.onerror = () => rej(q.error);
+  }));
+}
+function idbPut(rec){
+  return idbOpen().then((db) => new Promise((res, rej) => {
+    const tx = db.transaction("voices", "readwrite");
+    tx.objectStore("voices").put(rec);
+    tx.oncomplete = () => res(true);
+    tx.onerror = () => rej(tx.error);
+  }));
+}
+function idbDel(id){
+  return idbOpen().then((db) => new Promise((res, rej) => {
+    const tx = db.transaction("voices", "readwrite");
+    tx.objectStore("voices").delete(id);
+    tx.oncomplete = () => res(true);
+    tx.onerror = () => rej(tx.error);
+  }));
+}
+
+function renderPresets(){
+  presetRow.innerHTML = "";
+  PRESETS.forEach((p) => {
+    const b = document.createElement("button");
+    b.className = "vchip";
+    b.dataset.key = p.key;
+    b.innerHTML = "<b>" + p.name + "</b><i>" + p.ch + "</i>";
+    b.onclick = () => pickPreset(p, b);
+    presetRow.appendChild(b);
+  });
+}
+
+async function pickPreset(p, btn){
+  say("بنجهّز الصوت…");
+  try{
+    const r = await fetch("voices/" + p.key + ".wav");
+    if (!r.ok) throw new Error("fetch " + r.status);
+    const blob = await r.blob();
+    const w = await toWav(blob);
+    sampleBlob = w.wav; sampleBuffer = w.buffer; sampleSecs = w.secs;
+    showSample();
+    sampleMeta.innerHTML = "صوت جاهز · <b>" + p.name + "</b> — " + p.ch;
+    setVoiceMode("preset");
+    document.querySelectorAll(".vchip").forEach((x) => x.classList.remove("sel"));
+    if (btn) btn.classList.add("sel");
+    say("");
+  }catch(e){ say("مش قادرين نحمّل الصوت ده. جرّب تاني.", "err"); }
+}
+
+async function pickSaved(it, el){
+  try{
+    const w = await toWav(it.blob);
+    sampleBlob = w.wav; sampleBuffer = w.buffer; sampleSecs = w.secs;
+    showSample();
+    sampleMeta.innerHTML = "صوتك المحفوظ · <b>" + it.name + "</b>";
+    setVoiceMode("saved");
+    document.querySelectorAll(".vchip").forEach((x) => x.classList.remove("sel"));
+    if (el) el.classList.add("sel");
+    say("");
+  }catch(e){ say("الملف المحفوظ مش مقروء. جرّب تسجّل تاني.", "err"); }
+}
+
+async function renderMine(){
+  let items = [];
+  try{ items = await idbAll(); }catch(e){ items = []; }
+  items.sort((a, b) => b.id - a.id);
+  myRow.innerHTML = "";
+  myRowWrap.hidden = items.length === 0;
+  items.forEach((it) => {
+    const wrap = document.createElement("div");
+    wrap.className = "vchip mine";
+    const pick = document.createElement("button");
+    pick.className = "vpick";
+    pick.innerHTML = "<b>" + it.name + "</b><i>صوتي</i>";
+    pick.onclick = () => pickSaved(it, pick);
+    const del = document.createElement("button");
+    del.className = "vdel";
+    del.textContent = "×";
+    del.setAttribute("aria-label", "امسح الصوت " + it.name);
+    del.onclick = (ev) => { ev.stopPropagation(); removeSaved(it); };
+    wrap.appendChild(pick); wrap.appendChild(del);
+    myRow.appendChild(wrap);
+  });
+}
+
+async function removeSaved(it){
+  try{
+    await idbDel(it.id);
+    const left = await idbAll();
+    await renderMine();
+    if (left.some((x) => x.id === it.id)) say("الصوت لسه موجود، جرّب تاني.", "err");
+    else say("اتمسح الصوت «" + it.name + "» من المتصفح.");
+  }catch(e){ say("مش قادرين نمسح الصوت دلوقتي.", "err"); }
+}
+
+saveBtn.onclick = () => { saveForm.hidden = false; saveName.focus(); };
+saveOk.onclick = async () => {
+  if (!sampleBlob) return;
+  const name = (saveName.value || "").trim().slice(0, 24) || "صوتي";
+  try{
+    await idbPut({id: Date.now(), name: name, blob: sampleBlob, secs: sampleSecs, at: new Date().toISOString()});
+    saveForm.hidden = true; saveName.value = "";
+    await renderMine();
+    say("اتحفظ «" + name + "» في المتصفح. هتلاقيه تحت الأصوات الجاهزة.");
+  }catch(e){ say("مش قادرين نحفظ الصوت في المتصفح ده.", "err"); }
+};
+
+renderPresets();
+renderMine();
 
 /* ---------- text ---------- */
 function syncCount(){
