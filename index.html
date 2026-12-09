@@ -281,7 +281,7 @@
     <div class="chead"><span class="idx" id="idx2">٢</span><h2>النص</h2></div>
     <p class="sub">اكتب اللي عايز تسمعه بصوتك. الحد ٣٠٠ حرف في المرة.</p>
 
-    <textarea id="text" maxlength="300" placeholder="مثال: يا جماعة أنا عملت موقع بيحوّل الكلام لصوت، جرّبوه وقولولي رأيكم بصراحة."></textarea>
+    <textarea id="text" maxlength="3000" placeholder="مثال: يا جماعة أنا عملت موقع بيحوّل الكلام لصوت، جرّبوه وقولولي رأيكم بصراحة."></textarea>
     <div class="count"><span id="count">٠ / ٣٠٠</span><span>بالعامية المصرية</span></div>
 
     <div class="chips">
@@ -327,7 +327,7 @@
 <div class="cta" id="cta">
   <div class="inner">
     <button class="btn btn-primary" id="goBtn" disabled>اعمل الصوت</button>
-    <p class="note">بياخد من ٥ لـ ١٥ ثانية عادةً</p>
+    <p class="note">الجملة القصيرة بتاخد ٥–١٥ ثانية، والنص الطويل بيتقسم لأجزاء وبياخد وقت أطول</p>
   </div>
 </div>
 
@@ -337,7 +337,8 @@ const BASES = [
   "https://sawtak.hamodaahmed834.workers.dev/api",
   SPACE + "/gradio_api"
 ];
-const MAXCH = 300;
+const MAXCH = 3000;
+const CHUNK_MAX = 240;
 const ARD = "٠١٢٣٤٥٦٧٨٩";
 const toAr = (v) => String(v).replace(/\d/g, d => ARD[+d]);
 
@@ -504,7 +505,7 @@ $("clearSample").onclick = () => {
 /* ---------- text ---------- */
 function syncCount(){
   const n = textEl.value.length;
-  countEl.textContent = toAr(n) + " / ٣٠٠";
+  countEl.textContent = toAr(n) + " / " + toAr(MAXCH);
   countEl.parentElement.classList.toggle("over", n >= MAXCH);
   syncGo();
 }
@@ -559,6 +560,105 @@ async function generateVia(API, text){
   return file.url || (SPACE + "/gradio_api/file=" + file.path);
 }
 
+/* ---------- long text: split, generate part by part, join ---------- */
+function hardSplit(w){
+  const out = [];
+  for (let i = 0; i < w.length; i += CHUNK_MAX) out.push(w.slice(i, i + CHUNK_MAX));
+  return out;
+}
+
+function chunkText(text){
+  const norm = text.replace(/\r/g, "").replace(/[ \t]+/g, " ").trim();
+  if (!norm) return [];
+  const sentences = norm.match(/[^.!?؟؛\n]+[.!?؟؛\n]*/g) || [norm];
+  const chunks = [];
+  let cur = "";
+  const push = () => { const t = cur.trim(); if (t) chunks.push(t); cur = ""; };
+  for (let raw of sentences){
+    const s = raw.trim();
+    if (!s) continue;
+    if (s.length > CHUNK_MAX){
+      push();
+      let line = "";
+      for (const w of s.split(" ")){
+        if (!w) continue;
+        if (w.length > CHUNK_MAX){
+          if (line){ chunks.push(line.trim()); line = ""; }
+          for (const piece of hardSplit(w)) chunks.push(piece);
+          continue;
+        }
+        if ((line + " " + w).trim().length > CHUNK_MAX){
+          if (line) chunks.push(line.trim());
+          line = w;
+        } else line = line ? line + " " + w : w;
+      }
+      if (line) chunks.push(line.trim());
+      continue;
+    }
+    if ((cur + " " + s).trim().length > CHUNK_MAX){ push(); cur = s; }
+    else cur = cur ? cur + " " + s : s;
+  }
+  push();
+  return chunks;
+}
+
+async function joinAudio(urls){
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC();
+  const bufs = [];
+  try{
+    for (const u of urls){
+      const ab = await (await fetch(u)).arrayBuffer();
+      bufs.push(await ctx.decodeAudioData(ab));
+    }
+  } finally {
+    if (ctx.close) ctx.close();
+  }
+  const sr = bufs[0].sampleRate;
+  const pause = Math.round(0.28 * sr);
+  let total = 0;
+  for (let i = 0; i < bufs.length; i++) total += bufs[i].length + (i < bufs.length - 1 ? pause : 0);
+  const out = new Float32Array(total);
+  let off = 0;
+  for (let i = 0; i < bufs.length; i++){
+    const ch = bufs[i].getChannelData(0);
+    out.set(ch, off);
+    off += ch.length + (i < bufs.length - 1 ? pause : 0);
+  }
+  const blob = encodeWav({ sampleRate: sr, getChannelData: () => out });
+  return { url: URL.createObjectURL(blob), secs: total / sr, bytes: blob.size };
+}
+
+async function generateLong(text, onPart){
+  const chunks = chunkText(text);
+  if (!chunks.length) throw new Error("empty");
+  const urls = [];
+  let failedAt = -1;
+  for (let i = 0; i < chunks.length; i++){
+    onPart(i + 1, chunks.length);
+    let url = null;
+    for (let attempt = 0; attempt < 2 && !url; attempt++){
+      try { url = await generate(chunks[i]); }
+      catch(e){
+        if (attempt === 0) await new Promise((r) => setTimeout(r, 1500));
+        else failedAt = i;
+      }
+    }
+    if (!url) break;
+    urls.push(url);
+  }
+  if (!urls.length) throw new Error("all parts failed");
+  if (urls.length === 1){
+    return { url: urls[0], parts: 1, total: chunks.length, failedAt: failedAt, joinFailed: false };
+  }
+  try{
+    const joined = await joinAudio(urls);
+    return { url: joined.url, parts: urls.length, total: chunks.length, failedAt: failedAt, joinFailed: false };
+  }catch(e){
+    return { url: urls[0], parts: urls.length, total: chunks.length, failedAt: failedAt, joinFailed: true };
+  }
+}
+
 async function generate(text){
   let lastErr = null;
   for (const base of BASES){
@@ -575,17 +675,25 @@ goBtn.onclick = async () => {
 
   goBtn.disabled = true; prog.classList.add("on");
   const t0 = performance.now();
-  const tick = setInterval(() => say("بنجهّز الصوت… " + toAr(Math.round((performance.now() - t0) / 1000)) + " ثانية"), 400);
+  let part = 1, total = 1;
+  const tick = setInterval(() => {
+    const el = toAr(Math.round((performance.now() - t0) / 1000));
+    say(total > 1 ? ("بنجهّز الجزء " + toAr(part) + " من " + toAr(total) + " · " + el + " ثانية") : ("بنجهّز الصوت… " + el + " ثانية"));
+  }, 400);
   try{
-    const url = await generate(text);
+    const r = await generateLong(text, (i, n) => { part = i; total = n; });
     clearInterval(tick); prog.classList.remove("on");
     const secs = (performance.now() - t0) / 1000;
-    outAudio.src = url; dl.href = url;
-    latEl.textContent = fmt(secs) + " ثانية";
+    outAudio.src = r.url; dl.href = r.url; dl.download = "sawtak.wav";
+    latEl.textContent = fmt(secs) + " ثانية" + (r.parts > 1 ? " · " + toAr(r.parts) + " أجزاء" : "");
     resultEl.classList.add("on");
     cta.classList.remove("on");
-    say("");
-    history.unshift({ text: text, url: url });
+    if (r.failedAt > 0){
+      say("الخدمة المجانية وقفت عند الجزء " + toAr(r.failedAt) + " من " + toAr(r.total) + " — الصوت اللي فوق فيه اللي خلص.", "err");
+    } else if (r.joinFailed){
+      say("مقدرناش ندمج الأجزاء كلها، وده أول جزء منهم.", "err");
+    } else say("");
+    history.unshift({ text: text, url: r.url });
     history = history.slice(0, 5);
     renderHistory();
     resultEl.scrollIntoView({behavior: "smooth", block: "center"});
