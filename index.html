@@ -257,6 +257,23 @@
   #vsChange{width:auto;min-height:34px;padding:0 12px;font-size:13px;border-radius:12px}
   #cardV.picked #voiceSummary{display:flex}
   #cardV.picked .vrow,#cardV.picked #myRowWrap,#cardV.picked #recordToggle,#cardV.picked > .credit{display:none}
+  /* ---------- recording state ---------- */
+  .recstate{display:flex;align-items:center;gap:10px;margin-top:12px;padding:11px 13px;border-radius:15px;background:#f5f5f7;border:1px solid rgba(0,0,0,.06);font-size:13.5px;color:#5a5a5f;font-weight:500}
+  .recstate[hidden]{display:none}
+  .recstate .dot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:#8a8a8e}
+  .recstate .lvl{flex:1;height:6px;border-radius:3px;background:rgba(0,0,0,.07);overflow:hidden;min-width:40px}
+  .recstate .lvl i{display:block;height:100%;width:0;background:#8a8a8e;border-radius:3px}
+  .recstate.rec{background:#fdecea;border-color:rgba(200,53,43,.22);color:#8f2b23}
+  .recstate.rec .dot{background:#c8352b;animation:recpulse 1.1s ease-in-out infinite}
+  .recstate.rec .lvl{background:rgba(200,53,43,.16)}
+  .recstate.rec .lvl i{background:#c8352b}
+  .recstate.done{background:#eaf7ee;border-color:rgba(28,138,66,.2);color:#1c6b39}
+  .recstate.done .dot{background:#1c8a42}
+  .recstate.done .lvl{display:none}
+  @keyframes recpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.78)}}
+  #recBtn.rec{background:#c8352b;box-shadow:0 8px 22px rgba(200,53,43,.28)}
+  .recmsg{margin:9px 0 0;font-size:12.5px;line-height:1.75;color:#8f2b23;font-weight:400}
+  .recmsg[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -303,6 +320,8 @@
         <button class="btn btn-primary" id="recBtn">ابدأ التسجيل</button>
         <button class="btn btn-quiet" id="upBtn">أو ارفع ملف صوتي من جهازك</button>
       </div>
+      <div class="recstate" id="recState" hidden><span class="dot"></span><span id="recStateText"></span><span class="lvl"><i id="recLevel"></i></span></div>
+      <p class="recmsg" id="recMsg" hidden></p>
       <input type="file" id="file" accept="audio/*" hidden>
       <div class="sample" id="sampleBox">
         <div class="wave"><canvas id="waveCanvas"></canvas></div>
@@ -402,7 +421,28 @@ const resultEl = $("result"), outAudio = $("outAudio"), latEl = $("lat");
 const dl = $("dl"), again = $("again"), historyEl = $("history");
 
 let sampleBlob = null, sampleBuffer = null, sampleSecs = 0;
-let recorder = null, chunks = [], recording = false, recStart = 0, recTimer = null;
+let recorder = null, chunks = [], recording = false, recStart = 0, recTimer = null, recBusy = false;
+const recStateEl = document.getElementById("recState"), recStateText = document.getElementById("recStateText");
+const recLevelEl = document.getElementById("recLevel"), recMsgEl = document.getElementById("recMsg");
+function recSet(kind, text){
+  if (!recStateEl) return;
+  recStateEl.hidden = false;
+  recStateEl.className = "recstate" + (kind ? " " + kind : "");
+  recStateText.textContent = text || "";
+  if (kind !== "rec" && recLevelEl) recLevelEl.style.width = "0%";
+}
+function recHide(){ if (recStateEl) recStateEl.hidden = true; if (recMsgEl) recMsgEl.hidden = true; }
+function recWarn(html){ if (!recMsgEl) return; recMsgEl.innerHTML = html; recMsgEl.hidden = false; }
+function clockTxt(sec){
+  const m = Math.floor(sec / 60), r = Math.floor(sec % 60);
+  return toAr(m + ":" + (r < 10 ? "0" + r : "" + r));
+}
+function recScroll(){
+  const w = document.getElementById("recordWrap");
+  if (!w || w.hidden) return;
+  const y = w.getBoundingClientRect().top + window.scrollY - 70;
+  window.scrollTo({top: Math.max(0, y), behavior: "auto"});
+}
 let history = [];
 
 function say(msg, kind){ statusEl.textContent = msg || ""; statusEl.className = "status " + (kind || ""); }
@@ -486,43 +526,107 @@ function showSample(){
 }
 
 recBtn.onclick = async () => {
-  if (recording){ recorder.stop(); return; }
+  if (recording){ try{ recorder.stop(); }catch(e){} return; }
+  if (recBusy) return;
+  recBusy = true; recBtn.disabled = true; recBtn.textContent = "بفتح المايك…";
+  recWarn(""); if (recMsgEl) recMsgEl.hidden = true;
+  recSet("", "بفتح المايك… لو المتصفح سألك، اختار «اسمح»");
+  recScroll();
+
+  let stream = null;
   try{
-    const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}});
-    chunks = [];
-    const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus"
-               : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");
-    recorder = new MediaRecorder(stream, mime ? {mimeType: mime} : undefined);
-    recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-    recorder.onstop = async () => {
-      recording = false; clearInterval(recTimer);
-      recBtn.textContent = "ابدأ التسجيل";
-      recBtn.style.background = "";
-      stream.getTracks().forEach(t => t.stop());
-      const raw = new Blob(chunks, {type: (chunks[0] && chunks[0].type) || "audio/webm"});
-      if (raw.size < 1200){ say("التسجيل قصير أوي، جرّب تاني.", "err"); return; }
-      try{
-        say("بنجهّز العيّنة…");
-        const r = await toWav(raw);
-        if (r.secs < 3){ say("محتاج ١٠ ثواني على الأقل عشان الصوت يبان صح.", "err"); return; }
-        sampleBlob = r.wav; sampleBuffer = r.buffer; sampleSecs = r.secs;
-        showSample();
-        setVoiceMode("own");
-        say(r.secs > 30 ? "قصّينا العيّنة على ٣٠ ثانية." : "");
-      }catch(e){ say("مش قادرين نقرا التسجيل ده. جرّب تاني.", "err"); }
-    };
-    recorder.start();
-    recording = true; recStart = Date.now();
-    recBtn.style.background = "#c8352b";
-    recTimer = setInterval(() => {
-      const s = (Date.now() - recStart) / 1000;
-      recBtn.textContent = "بيسجّل · " + toAr(Math.floor(s)) + " ثانية — دوس عشان توقف";
-      if (s > 31) recorder.stop();
-    }, 300);
-    say("");
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("unsupported");
+    stream = await Promise.race([
+      navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}}),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 15000))
+    ]);
   }catch(e){
-    say("المايك مش مفتوح. اسمح للموقع بالمايك من إعدادات المتصفح، أو ارفع ملف.", "err");
+    recBusy = false; recBtn.disabled = false; recBtn.textContent = "ابدأ التسجيل";
+    recSet("", "التسجيل مش شغال دلوقتي");
+    const nm = (e && e.name) || "", msg = (e && e.message) || "";
+    recWarn(nm === "NotAllowedError" ? "المتصفح رافض المايك. اسمح للموقع بالمايك من إعدادات المتصفح (علامة القفل جنب العنوان)، وبعدين دوس تاني."
+      : nm === "NotFoundError" || nm === "DevicesNotFoundError" ? "مفيش مايك متاح على الجهاز ده. ارفع ملف صوتي من الزرار اللي تحت."
+      : msg === "timeout" ? "المايك مفتحش. يمكن في تطبيق تاني شغال عليه، أو إذن المايك مستني ردك في المتصفح. اقفل التنبيه وجرّب تاني، أو ارفع ملف."
+      : "حصلت مشكلة في فتح المايك. جرّب تاني، أو ارفع ملف صوتي من الزرار اللي تحت.");
+    say("التسجيل مش شغال. ارفع ملف صوتي أو اسمح بالمايك.", "err");
+    return;
   }
+
+  chunks = [];
+  const mime = (window.MediaRecorder && MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) ? "audio/webm;codecs=opus"
+             : (window.MediaRecorder && MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");
+  let actx = null, analyser = null;
+  try{
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC){ actx = new AC(); const src = actx.createMediaStreamSource(stream); analyser = actx.createAnalyser(); analyser.fftSize = 512; src.connect(analyser); }
+  }catch(e){ analyser = null; }
+
+  try{ recorder = new MediaRecorder(stream, mime ? {mimeType: mime} : undefined); }
+  catch(e){
+    stream.getTracks().forEach(t => t.stop());
+    recBusy = false; recBtn.disabled = false; recBtn.textContent = "ابدأ التسجيل";
+    recSet("", "التسجيل مش مدعوم في المتصفح ده");
+    recWarn("المتصفح ده مش بيسجّل صوت. ارفع ملف صوتي من الزرار اللي تحت.");
+    return;
+  }
+
+  recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  recorder.onstop = async () => {
+    recording = false; recBusy = false;
+    clearInterval(recTimer); recTimer = null;
+    const secs = (Date.now() - recStart) / 1000;
+    recBtn.classList.remove("rec"); recBtn.textContent = "ابدأ التسجيل"; recBtn.disabled = false;
+    if (actx){ try{ actx.close(); }catch(e){} actx = null; }
+    stream.getTracks().forEach(t => t.stop());
+    const raw = new Blob(chunks, {type: (chunks[0] && chunks[0].type) || "audio/webm"});
+    if (raw.size < 1200 || secs < 1){
+      recSet("", "مفيش تسجيل");
+      recWarn("التسجيل قصير أوي. دوس «ابدأ التسجيل» واتكلم ١٠ ثواني على الأقل.");
+      return;
+    }
+    recSet("done", "وقفت التسجيل · " + clockTxt(secs) + " — بنجهّز العيّنة…");
+    try{
+      say("بنجهّز العيّنة…");
+      const r = await toWav(raw);
+      if (r.secs < 3){
+        recSet("", "التسجيل قصير");
+        recWarn("محتاج ١٠ ثواني على الأقل عشان الصوت يبان صح. جرّب تاني.");
+        return;
+      }
+      sampleBlob = r.wav; sampleBuffer = r.buffer; sampleSecs = r.secs;
+      showSample();
+      setVoiceMode("own");
+      recSet("done", "العيّنة جاهزة · " + fmt(sampleSecs) + " ثانية — اسمعها تحت، وبعدين اكتب الكلام");
+      if (recMsgEl) recMsgEl.hidden = true;
+      say(r.secs > 30 ? "قصّينا العيّنة على ٣٠ ثانية." : "");
+    }catch(e){
+      recSet("", "التسجيل مش مقروء");
+      recWarn("مش قادرين نقرا التسجيل ده. جرّب تسجّل تاني، أو ارفع ملف.");
+    }
+  };
+
+  recorder.start();
+  recording = true; recStart = Date.now(); recBusy = false;
+  recBtn.disabled = false;
+  recBtn.classList.add("rec");
+  recBtn.textContent = "وقّف التسجيل";
+  recSet("rec", "بيسجّل · ٠:٠٠");
+  recScroll();
+  say("");
+  const data = analyser ? new Uint8Array(analyser.fftSize) : null;
+  recTimer = setInterval(() => {
+    const s = (Date.now() - recStart) / 1000;
+    let lvl = 0;
+    if (analyser && data){
+      analyser.getByteTimeDomainData(data);
+      let peak = 0;
+      for (let i = 0; i < data.length; i += 4){ const v = Math.abs(data[i] - 128) / 128; if (v > peak) peak = v; }
+      lvl = Math.min(1, peak * 2.6);
+    }
+    if (recLevelEl) recLevelEl.style.width = Math.round(lvl * 100) + "%";
+    recStateText.textContent = "بيسجّل · " + clockTxt(s) + (s < 10 ? " — كمّل للـ ١٠ ثواني" : " — دوس «وقّف التسجيل» لما تخلص");
+    if (s > 31) { try{ recorder.stop(); }catch(e){} }
+  }, 200);
 };
 
 upBtn.onclick = () => fileIn.click();
@@ -546,6 +650,7 @@ $("clearSample").onclick = () => {
   sampleBox.classList.remove("on");
   sampleAudio.removeAttribute("src");
   $("recordControls").hidden = false;
+  recHide();
   idx1.classList.remove("done"); idx1.textContent = "١";
   resultEl.classList.remove("on");
   setVoiceMode("own");
@@ -724,8 +829,14 @@ renderPresets();
 renderMine();
 $("recordToggle").onclick = () => {
   const w = $("recordWrap");
+  if (!w.hidden && recording) return;
   w.hidden = !w.hidden;
   $("recordToggle").textContent = w.hidden ? "أو سجّل صوتك انت" : "اقفل التسجيل";
+  if (!w.hidden){
+    recHide();
+    const y = w.getBoundingClientRect().top + window.scrollY - 70;
+    window.scrollTo({top: Math.max(0, y), behavior: "auto"});
+  }
 };
 
 const gateEl = $("gate");
