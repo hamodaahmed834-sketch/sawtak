@@ -234,7 +234,7 @@
   footer .sep{height:1px;background:var(--line);margin:18px 0}
 
   /* ---------- presets / saved voices ---------- */
-  .vrow{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .vrow{display:flex;flex-wrap:wrap;gap:10px;padding:4px 2px 8px}
   .vrow::-webkit-scrollbar{display:none}
   .vchip{flex:0 0 auto;min-width:96px;display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;padding:13px 16px;border-radius:18px;border:1px solid rgba(0,0,0,.08);background:#fff;font-family:inherit;cursor:pointer;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
   .vchip b{font-size:16px;font-weight:600;color:#111}
@@ -641,6 +641,7 @@ async function pickPreset(p, btn){
     setVoiceMode("preset");
     document.querySelectorAll(".vchip").forEach((x) => x.classList.remove("sel"));
     if (btn) btn.classList.add("sel");
+    sampleAudio.play().catch(() => {});
     say("");
   }catch(e){ say("مش قادرين نحمّل الصوت ده. جرّب تاني.", "err"); }
 }
