@@ -582,7 +582,7 @@ function voicePicked(label, sub){
   if (vn) vn.innerHTML = "<b>" + label + "</b>" + (sub ? " <i>— " + sub + "</i>" : "");
   const cv = document.getElementById("cardV");
   if (cv) cv.classList.add("picked");
-  setTimeout(() => { const c2 = document.getElementById("card2"); if (c2) c2.scrollIntoView({behavior: "smooth", block: "start"}); }, 140);
+  setTimeout(() => { const cv2 = document.getElementById("cardV"); if (cv2) cv2.scrollIntoView({behavior: "smooth", block: "start"}); }, 140);
 }
 document.getElementById("vsChange").onclick = () => {
   const cv = document.getElementById("cardV");
