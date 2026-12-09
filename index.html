@@ -586,14 +586,14 @@ function voicePicked(label, sub){
     const cv2 = document.getElementById("cardV");
     if (!cv2) return;
     const y = cv2.getBoundingClientRect().top + window.scrollY - 58;
-    window.scrollTo({top: Math.max(0, y), behavior: "smooth"});
+    window.scrollTo({top: Math.max(0, y), behavior: "auto"});
   }, 160);
 }
 document.getElementById("vsChange").onclick = () => {
   const cv = document.getElementById("cardV");
   cv.classList.remove("picked");
   const y2 = cv.getBoundingClientRect().top + window.scrollY - 58;
-  window.scrollTo({top: Math.max(0, y2), behavior: "smooth"});
+  window.scrollTo({top: Math.max(0, y2), behavior: "auto"});
 };
 
 function idbOpen(){
@@ -936,7 +936,7 @@ goBtn.onclick = async () => {
     history.unshift({ text: text, url: r.url });
     history = history.slice(0, 5);
     renderHistory();
-    resultEl.scrollIntoView({behavior: "smooth", block: "center"});
+    resultEl.scrollIntoView({behavior: "auto", block: "center"});
   }catch(e){
     clearInterval(tick); prog.classList.remove("on");
     const m = String(e && e.message || e);
