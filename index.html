@@ -269,6 +269,16 @@
     <p class="lede">سجّل نص دقيقة من صوتك، اكتب اللي عايزه بالعامية، واسمع الكلام منطوق بصوتك.</p>
   </header>
 
+  <!-- gate -->
+  <section class="card" id="gate" hidden>
+    <div class="chead"><span class="idx">✦</span><h2>كود الدخول</h2></div>
+    <p class="sub">الموقع ده شخصي، محتاج الكود اللي معاك عشان تشغّل الصوت.</p>
+    <div class="saveform">
+      <input id="gateInput" placeholder="كود الدخول" autocomplete="off">
+      <button class="btn btn-quiet" id="gateOk" style="width:auto;min-width:78px">دخول</button>
+    </div>
+  </section>
+
   <!-- step 1 -->
   <section class="card" id="card1">
     <div class="chead"><span class="idx" id="idx1">١</span><h2>عيّنة الصوت</h2></div>
@@ -375,6 +385,17 @@ const ARD = "٠١٢٣٤٥٦٧٨٩";
 const toAr = (v) => String(v).replace(/\d/g, d => ARD[+d]);
 
 const $ = (id) => document.getElementById(id);
+const KEYSTORE = "sawtakKey";
+let sawtakKey = ((new URLSearchParams(location.search).get("k")) || "").trim() || ((function(){ try { return localStorage.getItem(KEYSTORE) || ""; } catch(e){ return ""; } })());
+if (new URLSearchParams(location.search).get("k")){
+  try { localStorage.setItem(KEYSTORE, sawtakKey); } catch(e){}
+  history.replaceState(null, "", location.pathname);
+}
+function apiHeaders(extra){
+  const h = Object.assign({}, extra || {});
+  if (sawtakKey) h["x-sawtak-key"] = sawtakKey;
+  return h;
+}
 const recBtn = $("recBtn"), upBtn = $("upBtn"), fileIn = $("file");
 const sampleBox = $("sampleBox"), sampleAudio = $("sampleAudio"), sampleMeta = $("sampleMeta");
 const card2 = $("card2"), idx1 = $("idx1"), idx2 = $("idx2");
@@ -683,6 +704,17 @@ saveOk.onclick = async () => {
 renderPresets();
 renderMine();
 
+const gateEl = $("gate");
+if (!sawtakKey) gateEl.hidden = false;
+$("gateOk").onclick = () => {
+  const v = ($("gateInput").value || "").trim();
+  if (!v) return;
+  sawtakKey = v;
+  try { localStorage.setItem(KEYSTORE, v); } catch(e){}
+  gateEl.hidden = true;
+  say("تمام، الكود اتحفظ على الجهاز ده.");
+};
+
 /* ---------- text ---------- */
 function syncCount(){
   const n = textEl.value.length;
@@ -701,19 +733,23 @@ syncCount();
 async function generateVia(API, text){
   const fd = new FormData();
   fd.append("files", sampleBlob, "sample.wav");
-  const up = await fetch(API + "/upload?upload_id=" + Math.random().toString(36).slice(2), {method: "POST", body: fd});
+  const up = await fetch(API + "/upload?upload_id=" + Math.random().toString(36).slice(2), {method: "POST", headers: apiHeaders(), body: fd});
+  if (up.status === 403) throw new Error("locked");
+  if (up.status === 429) throw new Error("quota");
   if (!up.ok) throw new Error("upload " + up.status);
   const paths = await up.json();
   const path = Array.isArray(paths) ? paths[0] : paths;
 
   const body = { data: [ text, {path: path, meta: {_type: "gradio.FileData"}, orig_name: "sample.wav"}, 0.5, 0.8, 0, 0.5 ] };
   const call = await fetch(API + "/call/generate_tts_audio", {
-    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
+    method: "POST", headers: apiHeaders({"Content-Type": "application/json"}), body: JSON.stringify(body)
   });
+  if (call.status === 403) throw new Error("locked");
+  if (call.status === 429) throw new Error("quota");
   if (!call.ok) throw new Error("call " + call.status);
   const { event_id } = await call.json();
 
-  const res = await fetch(API + "/call/generate_tts_audio/" + event_id);
+  const res = await fetch(API + "/call/generate_tts_audio/" + event_id, {headers: apiHeaders()});
   if (!res.ok || !res.body) throw new Error("stream " + res.status);
   const reader = res.body.getReader(), dec = new TextDecoder();
   let buf = "", evt = "", out = null, err = null;
@@ -881,7 +917,9 @@ goBtn.onclick = async () => {
   }catch(e){
     clearInterval(tick); prog.classList.remove("on");
     const m = String(e && e.message || e);
-    if (/quota|GPU|429|503|500/i.test(m)) say("السيرفر المجاني مشغول دلوقتي. استنى دقيقة وجرّب تاني.", "err");
+    if (m === "locked") say("الموقع مقفول. اكتب كود الدخول فوق.", "err");
+    else if (m === "quota") say("خلصت حصة الصوت النهاردة. جرّب تاني بكرة.", "err");
+    else if (/quota|GPU|429|503|500/i.test(m)) say("السيرفر المجاني مشغول دلوقتي. استنى دقيقة وجرّب تاني.", "err");
     else say("حصلت مشكلة، جرّب تاني بعد لحظة.", "err");
     console.warn(m);
   }finally{
